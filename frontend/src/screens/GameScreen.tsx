@@ -6,6 +6,9 @@ import {
   TouchableOpacity,
   Modal,
   ScrollView,
+  Alert,
+  Platform,
+  StatusBar,
 } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useGame } from '../context/GameContext';
@@ -119,6 +122,28 @@ export const GameScreen: React.FC = () => {
   const gameMode = room.config?.game_mode || 'TIMER';
   const anonymousMarkers = Boolean(room.config?.anonymous_markers);
   const eventIcon = getEventIcon(room.last_event?.type);
+
+  const handleAbortRound = () => {
+    Alert.alert(
+      'Arrêter la manche ?',
+      'Tous les joueurs retourneront au Lobby sans attribuer de bonus de victoire.',
+      [
+        { text: 'Annuler', style: 'cancel' },
+        { text: 'Arrêter', style: 'destructive', onPress: endGameEarly },
+      ]
+    );
+  };
+
+  const handleQuitRoom = () => {
+    Alert.alert(
+      'Quitter la Room ?',
+      'Vous quitterez définitivement la partie en cours.',
+      [
+        { text: 'Annuler', style: 'cancel' },
+        { text: 'Quitter', style: 'destructive', onPress: disconnect },
+      ]
+    );
+  };
 
   return (
     <View style={styles.container}>
@@ -284,13 +309,13 @@ export const GameScreen: React.FC = () => {
       {/* Footer : Contrôles Hôte & Quitter */}
       <View style={styles.footerRow}>
         {isHost && (
-          <TouchableOpacity style={styles.abortButton} onPress={endGameEarly}>
+          <TouchableOpacity style={styles.abortButton} onPress={handleAbortRound}>
             <Ionicons name="stop-circle-outline" size={16} color="#FF9500" />
             <Text style={styles.abortButtonText}>ARRÊTER</Text>
           </TouchableOpacity>
         )}
 
-        <TouchableOpacity style={styles.quitButton} onPress={disconnect}>
+        <TouchableOpacity style={styles.quitButton} onPress={handleQuitRoom}>
           <Ionicons name="exit-outline" size={16} color="#FF3B30" />
           <Text style={styles.quitButtonText}>QUITTER LA ROOM</Text>
         </TouchableOpacity>
@@ -362,7 +387,7 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#12121C',
-    paddingTop: 38,
+    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 24) + 8 : 8,
     paddingHorizontal: 14,
     paddingBottom: 14,
   },

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -21,13 +21,26 @@ export const DurationInput: React.FC<DurationInputProps> = ({
 }) => {
   const [minText, setMinText] = useState(String(Math.floor(valueSeconds / 60)));
   const [secText, setSecText] = useState(String(valueSeconds % 60).padStart(2, '0'));
+  const isFocusedRef = useRef(false);
 
   useEffect(() => {
-    setMinText(String(Math.floor(valueSeconds / 60)));
-    setSecText(String(valueSeconds % 60).padStart(2, '0'));
+    if (!isFocusedRef.current) {
+      setMinText(String(Math.floor(valueSeconds / 60)));
+      setSecText(String(valueSeconds % 60).padStart(2, '0'));
+    }
   }, [valueSeconds]);
 
+  const syncIfValid = (rawMin: string, rawSec: string) => {
+    const parsedMin = parseInt(rawMin, 10) || 0;
+    const parsedSec = parseInt(rawSec, 10) || 0;
+    const total = parsedMin * 60 + parsedSec;
+    if (total >= minSeconds && total <= maxSeconds && total !== valueSeconds) {
+      onChangeSeconds(total);
+    }
+  };
+
   const commit = (rawMin: string, rawSec: string) => {
+    isFocusedRef.current = false;
     const parsedMin = parseInt(rawMin.replace(/[^0-9]/g, ''), 10) || 0;
     const parsedSec = parseInt(rawSec.replace(/[^0-9]/g, ''), 10) || 0;
     const total = Math.max(minSeconds, Math.min(maxSeconds, parsedMin * 60 + parsedSec));
@@ -40,6 +53,8 @@ export const DurationInput: React.FC<DurationInputProps> = ({
 
   const adjustByStep = (delta: number) => {
     const next = Math.max(minSeconds, Math.min(maxSeconds, valueSeconds + delta));
+    setMinText(String(Math.floor(next / 60)));
+    setSecText(String(next % 60).padStart(2, '0'));
     onChangeSeconds(next);
   };
 
@@ -59,10 +74,18 @@ export const DurationInput: React.FC<DurationInputProps> = ({
             <TextInput
               style={styles.numInput}
               value={minText}
-              onChangeText={(txt) => setMinText(txt.replace(/[^0-9]/g, ''))}
+              onFocus={() => {
+                isFocusedRef.current = true;
+              }}
+              onChangeText={(txt) => {
+                const cleaned = txt.replace(/[^0-9]/g, '');
+                setMinText(cleaned);
+                syncIfValid(cleaned, secText);
+              }}
               onEndEditing={() => commit(minText, secText)}
               onBlur={() => commit(minText, secText)}
               keyboardType="number-pad"
+              returnKeyType="done"
               maxLength={3}
               selectTextOnFocus
             />
@@ -75,10 +98,18 @@ export const DurationInput: React.FC<DurationInputProps> = ({
             <TextInput
               style={styles.numInput}
               value={secText}
-              onChangeText={(txt) => setSecText(txt.replace(/[^0-9]/g, ''))}
+              onFocus={() => {
+                isFocusedRef.current = true;
+              }}
+              onChangeText={(txt) => {
+                const cleaned = txt.replace(/[^0-9]/g, '');
+                setSecText(cleaned);
+                syncIfValid(minText, cleaned);
+              }}
               onEndEditing={() => commit(minText, secText)}
               onBlur={() => commit(minText, secText)}
               keyboardType="number-pad"
+              returnKeyType="done"
               maxLength={2}
               selectTextOnFocus
             />

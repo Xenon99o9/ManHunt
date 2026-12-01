@@ -10,6 +10,9 @@ import {
   Modal,
   KeyboardAvoidingView,
   Platform,
+  Alert,
+  Keyboard,
+  StatusBar,
 } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useGame } from '../context/GameContext';
@@ -42,37 +45,42 @@ export const LobbyScreen: React.FC = () => {
 
   const handleCreate = async () => {
     if (!playerName.trim()) {
-      alert('Veuillez entrer votre pseudo.');
+      Alert.alert('Information', 'Veuillez entrer votre pseudo.');
       return;
     }
     if (!serverUrl.trim()) {
-      alert("Veuillez renseigner l'adresse du serveur.");
+      Alert.alert('Information', "Veuillez renseigner l'adresse du serveur.");
       return;
     }
     try {
       setLoading(true);
       await createRoom(playerName.trim());
     } catch (err: any) {
-      alert(err.message || 'Erreur lors de la création de la Room');
+      Alert.alert('Erreur', err.message || 'Erreur lors de la création de la Room');
     } finally {
       setLoading(false);
     }
   };
 
   const handleJoin = async () => {
-    if (!playerName.trim() || !inputCode.trim()) {
-      alert('Veuillez remplir votre pseudo et le code de la Room.');
+    const cleanCode = inputCode.trim().toUpperCase();
+    if (!playerName.trim() || !cleanCode) {
+      Alert.alert('Information', 'Veuillez remplir votre pseudo et le code de la Room.');
+      return;
+    }
+    if (cleanCode.length !== 6) {
+      Alert.alert('Information', 'Le code de la Room doit contenir 6 caractères.');
       return;
     }
     if (!serverUrl.trim()) {
-      alert("Veuillez renseigner l'adresse du serveur.");
+      Alert.alert('Information', "Veuillez renseigner l'adresse du serveur.");
       return;
     }
     try {
       setLoading(true);
-      await joinRoom(inputCode.trim().toUpperCase(), playerName.trim());
+      await joinRoom(cleanCode, playerName.trim());
     } catch (err: any) {
-      alert(err.message || 'Erreur lors de la connexion à la Room');
+      Alert.alert('Erreur', err.message || 'Erreur lors de la connexion à la Room');
     } finally {
       setLoading(false);
     }
@@ -646,7 +654,10 @@ export const LobbyScreen: React.FC = () => {
 
               <TouchableOpacity
                 style={styles.saveSettingsBtn}
-                onPress={() => setSettingsModalVisible(false)}
+                onPress={() => {
+                  Keyboard.dismiss();
+                  setSettingsModalVisible(false);
+                }}
               >
                 <Ionicons name="checkmark" size={18} color="#FFFFFF" />
                 <Text style={styles.saveSettingsBtnText}>VALIDER</Text>
@@ -932,7 +943,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#12121C',
     paddingHorizontal: 16,
-    paddingTop: 38,
+    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 24) + 8 : 8,
     paddingBottom: 16,
   },
   roomTopRow: {

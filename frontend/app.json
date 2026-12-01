@@ -17,17 +17,19 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.manhunt.app",
+      "buildNumber": "1",
       "infoPlist": {
         "UIBackgroundModes": [
           "location"
         ],
-        "NSLocationWhenInUseUsageDescription": "ManHunt a besoin de votre géolocalisation pour transmettre votre position aux chasseurs.",
+        "NSLocationWhenInUseUsageDescription": "ManHunt a besoin de votre géolocalisation pour transmettre votre position pendant la partie.",
         "NSLocationAlwaysAndWhenInUseUsageDescription": "ManHunt transmet votre position GPS en arrière-plan pendant la partie, même lorsque l'écran est verrouillé.",
         "NSLocationAlwaysUsageDescription": "ManHunt a besoin de la géolocalisation en arrière-plan pour le bon fonctionnement du jeu de cache-cache.",
         "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
+      "versionCode": 2,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#121212"
@@ -51,6 +53,7 @@
         "expo-location",
         {
           "locationAlwaysAndWhenInUsePermission": "ManHunt a besoin d'accéder à votre position GPS en arrière-plan pour mettre à jour la carte du jeu.",
+          "isIosBackgroundLocationEnabled": true,
           "isAndroidBackgroundLocationEnabled": true,
           "isAndroidForegroundServiceEnabled": true
         }

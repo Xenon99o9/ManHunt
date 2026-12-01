@@ -66,13 +66,21 @@ export class GameWebSocket {
         console.warn('[WebSocket] Error:', error);
         if (!settled) {
           settled = true;
-          reject(error);
+          reject(new Error('Impossible de se connecter au serveur WebSocket.'));
         }
       };
 
       this.socket.onclose = (event) => {
         console.log(`[WebSocket] Connection closed: code=${event.code}, reason=${event.reason}`);
         this.stopHeartbeat();
+        if (!settled) {
+          settled = true;
+          const msg =
+            event.code === 1008
+              ? 'Code de Room introuvable ou invalide.'
+              : 'Connexion interrompue avec le serveur.';
+          reject(new Error(msg));
+        }
         // Ne pas tenter de reconnecter si la room n'existe pas (1008) ou déconnexion volontaire
         if (!this.isIntentionalDisconnect && event.code !== 1008) {
           this.scheduleReconnect();
@@ -98,6 +106,22 @@ export class GameWebSocket {
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
+    }
+  }
+
+  public ensureConnected(): void {
+    if (this.isIntentionalDisconnect) return;
+    if (
+      !this.socket ||
+      (this.socket.readyState !== WebSocket.OPEN &&
+        this.socket.readyState !== WebSocket.CONNECTING)
+    ) {
+      console.log('[WebSocket] App active: forcing immediate reconnect...');
+      this.connect().catch(() => {
+        if (!this.isIntentionalDisconnect) {
+          this.scheduleReconnect();
+        }
+      });
     }
   }
 

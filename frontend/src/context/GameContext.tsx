@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import { Alert, AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Room, Role, ChasseReveal, RoleMode, GameMode } from '../types/game';
 import { GameWebSocket } from '../services/websocket';
@@ -226,7 +227,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       case 'ERROR':
-        alert(`Erreur : ${msg.payload?.message || msg.reason || 'Une erreur est survenue'}`);
+        Alert.alert('Erreur', msg.payload?.message || msg.reason || 'Une erreur est survenue');
         break;
     }
   };
@@ -372,6 +373,17 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setChasseReveals([]);
     setGameRemainingSeconds(null);
   };
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextAppState) => {
+      if (nextAppState === 'active') {
+        wsRef.current?.ensureConnected();
+      }
+    });
+    return () => {
+      subscription.remove();
+    };
+  }, []);
 
   useEffect(() => {
     return () => {

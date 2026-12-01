@@ -185,6 +185,8 @@ export async function startBackgroundLocationUpdates(
 
         if (Platform.OS === 'ios') {
           options.showsBackgroundLocationIndicator = true;
+          options.pausesUpdatesAutomatically = false;
+          options.activityType = Location.ActivityType.Fitness;
         }
 
         await Location.startLocationUpdatesAsync(LOCATION_TASK_NAME, options);

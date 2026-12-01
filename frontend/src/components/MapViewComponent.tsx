@@ -234,6 +234,7 @@ export const MapViewComponent: React.FC<Props> = ({
               },
             ]}
             resizeMode="cover"
+            fadeDuration={0}
           />
         ))}
       </View>
@@ -487,18 +488,15 @@ const styles = StyleSheet.create({
   },
   pinAnchor: {
     position: 'absolute',
-    width: 24,
-    height: 24,
-    marginLeft: -12,
-    marginTop: -12,
-    justifyContent: 'center',
+    width: 180,
+    height: 80,
+    marginLeft: -90,
+    marginTop: -69,
+    justifyContent: 'flex-end',
     alignItems: 'center',
-    overflow: 'visible',
     zIndex: 12,
   },
   calloutBox: {
-    position: 'absolute',
-    bottom: 26,
     minWidth: 90,
     maxWidth: 170,
     backgroundColor: 'rgba(18, 18, 28, 0.94)',
@@ -506,6 +504,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 8,
     borderWidth: 1.5,
+    marginBottom: 4,
     alignItems: 'center',
   },
   calloutTitleRow: {
