@@ -209,7 +209,19 @@ export const LobbyScreen: React.FC = () => {
                 <Text style={styles.openSettingsBtnText}>PARAMÈTRES DE LA PARTIE</Text>
               </TouchableOpacity>
 
-              <TouchableOpacity style={styles.resetScoresBtn} onPress={resetScores}>
+              <TouchableOpacity
+                style={styles.resetScoresBtn}
+                onPress={() =>
+                  Alert.alert(
+                    'Réinitialiser les scores ?',
+                    'Tous les scores et statistiques de la Room seront remis à zéro.',
+                    [
+                      { text: 'Annuler', style: 'cancel' },
+                      { text: 'Réinitialiser', style: 'destructive', onPress: resetScores },
+                    ]
+                  )
+                }
+              >
                 <Ionicons name="refresh-outline" size={14} color="#A0A0B0" />
                 <Text style={styles.resetScoresBtnText}>Reset</Text>
               </TouchableOpacity>

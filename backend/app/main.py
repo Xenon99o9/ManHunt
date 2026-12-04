@@ -342,7 +342,12 @@ def build_room_state_payload(room: Room) -> dict:
         }
 
     phase_remaining = 0
-    phase_total = room.head_start_duration if room.state == "HEAD_START" else room.reveal_interval
+    if room.state == "HEAD_START":
+        phase_total = room.head_start_duration
+    elif room.state == "HUNTING":
+        phase_total = get_effective_reveal_interval(room, current_time)
+    else:
+        phase_total = room.reveal_interval
     game_remaining: Optional[int] = None
 
     if room.state == "HEAD_START" and room.start_time:
@@ -533,15 +538,22 @@ async def remove_player_permanently(room_code: str, player_id: str, reason: str 
 
     room.ensure_host()
 
-    # Si la partie était en cours, vérifier qu'il reste encore des joueurs actifs
-    if room.state == "HUNTING":
+    # Si la partie était en cours, vérifier qu'il reste encore des joueurs actifs des deux camps
+    if room.state in ("HEAD_START", "HUNTING"):
         remaining_hunted = [
             p for p in room.players.values()
             if p.role == "chasse" and p.status == "ACTIVE"
         ]
-        if len(remaining_hunted) == 0 and any(p.role == "chasseur" for p in room.players.values()):
+        remaining_hunters = [
+            p for p in room.players.values()
+            if p.role == "chasseur" and p.status == "ACTIVE"
+        ]
+        if len(remaining_hunted) == 0 and len(remaining_hunters) > 0:
             end_reason = "ALL_INFECTED" if room.game_mode == "INFECTED" else "ALL_HUNTED_CAPTURED"
             await finish_round(room, winner_team="CHASSEUR", reason=end_reason)
+            return
+        if len(remaining_hunters) == 0 and len(remaining_hunted) > 0:
+            await finish_round(room, winner_team="CHASSE", reason="ALL_HUNTERS_LEFT")
             return
 
     await broadcast_map_snapshot(room)
@@ -582,7 +594,13 @@ async def location_broadcast_loop():
             current_time = time.time()
 
             for room_code, room in list(ROOMS.items()):
-                # 0. Nettoyage des joueurs ayant dépassé le délai de grâce (5 min déconnecté)
+                # 0a. Nettoyage des rooms créées mais restées vides > 5 min
+                if len(room.players) == 0 and (current_time - room.created_at) >= DISCONNECT_GRACE_SECONDS:
+                    ROOMS.pop(room_code, None)
+                    logger.info(f"[GARBAGE COLLECTION] Room [{room_code}] vide depuis {DISCONNECT_GRACE_SECONDS}s -> supprimee de la RAM.")
+                    continue
+
+                # 0b. Nettoyage des joueurs ayant dépassé le délai de grâce (5 min déconnecté)
                 expired_ids = [
                     pid
                     for pid, p in list(room.players.items())
@@ -760,14 +778,14 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="ManHunt Backend API",
     description="Backend in-memory temps reel pour ManHunt (Modes Timer & Infecte)",
-    version="3.1.0",
+    version="3.2.0",
     lifespan=lifespan,
 )
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -786,13 +804,12 @@ class LocationPayload(BaseModel):
 def read_root():
     return {
         "status": "online",
-        "service": "ManHunt FastAPI Backend v3.1",
+        "service": "ManHunt FastAPI Backend v3.2",
         "active_rooms_count": len(ROOMS),
     }
 
 
 @app.post("/create-game", status_code=status.HTTP_201_CREATED)
-@app.get("/create-game", status_code=status.HTTP_201_CREATED)
 def create_game():
     room_code = generate_unique_room_code(length=6)
     new_room = Room(code=room_code)
@@ -811,6 +828,14 @@ def update_location_http(room_code: str, player_id: str, payload: LocationPayloa
     room_code_upper = room_code.upper()
     if room_code_upper not in ROOMS:
         raise HTTPException(status_code=404, detail="Room not found")
+
+    if (
+        not math.isfinite(payload.latitude)
+        or not math.isfinite(payload.longitude)
+        or not (-90.0 <= payload.latitude <= 90.0)
+        or not (-180.0 <= payload.longitude <= 180.0)
+    ):
+        raise HTTPException(status_code=400, detail="Invalid coordinates")
 
     room = ROOMS[room_code_upper]
     if player_id in room.players:
@@ -852,6 +877,8 @@ async def websocket_endpoint(websocket: WebSocket, room_code: str, player_id: st
         logger.info(f"[WS RECONNECT] Player [{player_conn.name}] ({player_id}) reconnecte dans [{room_code_upper}]")
     else:
         player_conn = PlayerConnection(player_id=player_id, role=normalized_role, websocket=websocket)
+        if room.state == "HUNTING":
+            player_conn.last_survival_point_at = time.time()
         room.players[player_id] = player_conn
         logger.info(
             f"[WS CONNECT] Player [{player_id}] Role [{player_conn.role}] "
@@ -863,7 +890,19 @@ async def websocket_endpoint(websocket: WebSocket, room_code: str, player_id: st
 
     await broadcast_room_state(room_code_upper)
     if room.state == "HUNTING" and room.snapshot_markers:
-        await broadcast_map_snapshot(room)
+        await player_conn.send_json_safe({
+            "action": "HUNTED_POSITIONS_REVEAL",
+            "type": "HUNTED_POSITIONS_REVEAL",
+            "timestamp": room.last_ping_timestamp or time.time(),
+            "ping_cycle_index": room.ping_cycle_index,
+            "markers": room.snapshot_markers,
+            "hunted_positions": room.snapshot_markers,
+            "payload": {
+                "chasses": room.snapshot_markers,
+                "markers": room.snapshot_markers,
+                "ping_cycle_index": room.ping_cycle_index,
+            },
+        })
 
     try:
         while True:
@@ -883,32 +922,36 @@ async def websocket_endpoint(websocket: WebSocket, room_code: str, player_id: st
 
             elif action == "UPDATE_CONFIG":
                 if player_id == room.host_id and room.state == "LOBBY":
-                    if "game_mode" in payload and payload["game_mode"] in ("TIMER", "INFECTED"):
-                        room.game_mode = str(payload["game_mode"])
-                    if "game_duration_seconds" in payload:
-                        room.game_duration_seconds = max(30, int(payload["game_duration_seconds"]))
-                    if "head_start_duration" in payload:
-                        room.head_start_duration = max(5, int(payload["head_start_duration"]))
-                    if "reveal_interval" in payload:
-                        room.reveal_interval = max(10, int(payload["reveal_interval"]))
-                    if "role_mode" in payload and payload["role_mode"] in ("RANDOM", "HOST", "FREE"):
-                        room.role_mode = str(payload["role_mode"])
-                    if "role_assignment" in payload and payload["role_assignment"] in ("RANDOM", "HOST", "FREE"):
-                        room.role_mode = str(payload["role_assignment"])
-                    if "max_hunters" in payload:
-                        room.max_hunters = max(1, int(payload["max_hunters"]))
-                    if "initial_hunters_count" in payload:
-                        room.max_hunters = max(1, int(payload["initial_hunters_count"]))
-                    if "anonymous_markers" in payload:
-                        room.anonymous_markers = bool(payload["anonymous_markers"])
-                    if "risk_survival_duration" in payload:
-                        room.risk_survival_duration = max(10, int(payload["risk_survival_duration"]))
-                    if "ping_fuzz_radius_meters" in payload:
-                        room.ping_fuzz_radius_meters = max(0, int(payload["ping_fuzz_radius_meters"]))
-                    if "proximity_alert_meters" in payload:
-                        room.proximity_alert_meters = max(0, int(payload["proximity_alert_meters"]))
-                    if "final_sprint_enabled" in payload:
-                        room.final_sprint_enabled = bool(payload["final_sprint_enabled"])
+                    try:
+                        if "game_mode" in payload and payload["game_mode"] in ("TIMER", "INFECTED"):
+                            room.game_mode = str(payload["game_mode"])
+                        if "game_duration_seconds" in payload:
+                            room.game_duration_seconds = max(30, min(7200, int(payload["game_duration_seconds"])))
+                        if "head_start_duration" in payload:
+                            room.head_start_duration = max(5, min(1800, int(payload["head_start_duration"])))
+                        if "reveal_interval" in payload:
+                            room.reveal_interval = max(10, min(1800, int(payload["reveal_interval"])))
+                        if "role_mode" in payload and payload["role_mode"] in ("RANDOM", "HOST", "FREE"):
+                            room.role_mode = str(payload["role_mode"])
+                        if "role_assignment" in payload and payload["role_assignment"] in ("RANDOM", "HOST", "FREE"):
+                            room.role_mode = str(payload["role_assignment"])
+                        if "max_hunters" in payload:
+                            room.max_hunters = max(1, int(payload["max_hunters"]))
+                        if "initial_hunters_count" in payload:
+                            room.max_hunters = max(1, int(payload["initial_hunters_count"]))
+                        if "anonymous_markers" in payload:
+                            room.anonymous_markers = bool(payload["anonymous_markers"])
+                        if "risk_survival_duration" in payload:
+                            room.risk_survival_duration = max(10, min(600, int(payload["risk_survival_duration"])))
+                        if "ping_fuzz_radius_meters" in payload:
+                            room.ping_fuzz_radius_meters = max(0, min(500, int(payload["ping_fuzz_radius_meters"])))
+                        if "proximity_alert_meters" in payload:
+                            room.proximity_alert_meters = max(0, min(500, int(payload["proximity_alert_meters"])))
+                        if "final_sprint_enabled" in payload:
+                            room.final_sprint_enabled = bool(payload["final_sprint_enabled"])
+                    except (ValueError, TypeError) as exc:
+                        logger.warning(f"[UPDATE_CONFIG INVALID] Room [{room_code_upper}]: {exc}")
+                        continue
 
                     logger.info(
                         f"[UPDATE_CONFIG] Room [{room_code_upper}] Mode={room.game_mode} "
@@ -965,10 +1008,13 @@ async def websocket_endpoint(websocket: WebSocket, room_code: str, player_id: st
                     all_p_ids = list(room.players.keys())
 
                     if room.role_mode == "RANDOM" and len(all_p_ids) >= 2:
-                        shuffled = list(all_p_ids)
-                        random.shuffle(shuffled)
-                        num_hunters = min(room.max_hunters, max(1, len(shuffled) - 1))
-                        for idx, p_id in enumerate(shuffled):
+                        connected_ids = [pid for pid in all_p_ids if room.players[pid].is_connected]
+                        disconnected_ids = [pid for pid in all_p_ids if not room.players[pid].is_connected]
+                        random.shuffle(connected_ids)
+                        random.shuffle(disconnected_ids)
+                        ordered_ids = connected_ids + disconnected_ids
+                        num_hunters = min(room.max_hunters, max(1, len(ordered_ids) - 1))
+                        for idx, p_id in enumerate(ordered_ids):
                             room.players[p_id].role = "chasseur" if idx < num_hunters else "chasse"
                     elif len(all_p_ids) >= 2:
                         hunters_cnt = sum(1 for p in room.players.values() if p.role == "chasseur")
@@ -1068,7 +1114,7 @@ async def websocket_endpoint(websocket: WebSocket, room_code: str, player_id: st
                     player_conn.times_captured += 1
                     player_conn.captured_by = hunter.name if hunter else "Chasseur"
 
-                    if hunter and hunter.role == "chasseur":
+                    if hunter and hunter.role == "chasseur" and hunter.player_id != player_id:
                         capture_pts = POINTS_HUNTER_CAPTURE + (
                             POINTS_HUNTER_RISK_INTERCEPT_BONUS if was_in_risk else 0
                         )
@@ -1132,9 +1178,20 @@ async def websocket_endpoint(websocket: WebSocket, room_code: str, player_id: st
             elif action == "UPDATE_LOCATION" or ("latitude" in data and "longitude" in data):
                 loc_data = payload if action == "UPDATE_LOCATION" else data
                 if "latitude" in loc_data and "longitude" in loc_data:
-                    player_conn.latitude = float(loc_data["latitude"])
-                    player_conn.longitude = float(loc_data["longitude"])
-                    player_conn.last_updated = time.time()
+                    try:
+                        lat_val = float(loc_data["latitude"])
+                        lon_val = float(loc_data["longitude"])
+                        if (
+                            math.isfinite(lat_val)
+                            and math.isfinite(lon_val)
+                            and -90.0 <= lat_val <= 90.0
+                            and -180.0 <= lon_val <= 180.0
+                        ):
+                            player_conn.latitude = lat_val
+                            player_conn.longitude = lon_val
+                            player_conn.last_updated = time.time()
+                    except (ValueError, TypeError):
+                        pass
 
             elif action == "PING":
                 await player_conn.send_json_safe({"type": "PONG", "timestamp": time.time()})

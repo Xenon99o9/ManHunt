@@ -146,7 +146,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             setTimerPhase('HUNTING');
             const snapCycle = roomData.map_snapshot?.ping_cycle_index ?? 0;
             const snapMarkers = roomData.map_snapshot?.markers;
-            if (Array.isArray(snapMarkers) && snapMarkers.length > 0 && snapCycle >= latestPingCycleRef.current) {
+            if (Array.isArray(snapMarkers) && snapCycle >= latestPingCycleRef.current) {
               latestPingCycleRef.current = snapCycle;
               setChasseReveals(snapMarkers);
             }
@@ -242,10 +242,23 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const createRoom = async (name: string): Promise<string> => {
     const httpUrl = getCleanHttpUrl(serverUrl);
-    const res = await fetch(`${httpUrl}/create-game`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-    });
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 15000);
+    let res: Response;
+    try {
+      res = await fetch(`${httpUrl}/create-game`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+      });
+    } catch (err: any) {
+      if (err?.name === 'AbortError') {
+        throw new Error('Le serveur ne répond pas (délai dépassé).');
+      }
+      throw err;
+    } finally {
+      clearTimeout(timeoutId);
+    }
 
     if (!res.ok) throw new Error('Impossible de créer la Room');
 

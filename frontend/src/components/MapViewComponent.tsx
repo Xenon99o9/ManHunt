@@ -126,9 +126,11 @@ export const MapViewComponent: React.FC<Props> = ({
           const currentCenter = centerRef.current;
           const newWorldX = lonToWorldX(currentCenter.lon, z) - gestureState.dx;
           const newWorldY = latToWorldY(currentCenter.lat, z) - gestureState.dy;
+          const rawLat = worldYToLat(newWorldY, z);
+          const rawLon = worldXToLon(newWorldX, z);
           setCenterCoord({
-            lat: worldYToLat(newWorldY, z),
-            lon: worldXToLon(newWorldX, z),
+            lat: Math.max(-85.0511, Math.min(85.0511, rawLat)),
+            lon: Math.max(-180, Math.min(180, rawLon)),
           });
           setDragOffset({ dx: 0, dy: 0 });
         },
@@ -180,8 +182,7 @@ export const MapViewComponent: React.FC<Props> = ({
     for (let ty = minTileY; ty <= maxTileY; ty++) {
       const left = Math.round(viewport.width / 2 + (tx * TILE_SIZE - centerWorldX));
       const top = Math.round(viewport.height / 2 + (ty * TILE_SIZE - centerWorldY));
-      const subdomain = ['a', 'b', 'c'][(tx + ty) % 3];
-      const url = `https://${subdomain}.tile.openstreetmap.org/${zoom}/${tx}/${ty}.png`;
+      const url = `https://tile.openstreetmap.org/${zoom}/${tx}/${ty}.png`;
       tiles.push({
         key: `osm_${zoom}_${tx}_${ty}`,
         url,
@@ -254,9 +255,10 @@ export const MapViewComponent: React.FC<Props> = ({
             const isRiskMarker = marker.source === 'RISK_TAKEN';
 
             const rawTs = Number(marker.timestamp ?? marker.last_updated);
+            const tsMs = rawTs > 1e12 ? rawTs : rawTs * 1000;
             const formattedTime =
               rawTs && !isNaN(rawTs)
-                ? new Date(rawTs * 1000).toLocaleTimeString([], {
+                ? new Date(tsMs).toLocaleTimeString([], {
                     hour: '2-digit',
                     minute: '2-digit',
                     second: '2-digit',

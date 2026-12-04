@@ -52,6 +52,7 @@ export const DurationInput: React.FC<DurationInputProps> = ({
   };
 
   const adjustByStep = (delta: number) => {
+    isFocusedRef.current = false;
     const next = Math.max(minSeconds, Math.min(maxSeconds, valueSeconds + delta));
     setMinText(String(Math.floor(next / 60)));
     setSecText(String(next % 60).padStart(2, '0'));
@@ -82,7 +83,6 @@ export const DurationInput: React.FC<DurationInputProps> = ({
                 setMinText(cleaned);
                 syncIfValid(cleaned, secText);
               }}
-              onEndEditing={() => commit(minText, secText)}
               onBlur={() => commit(minText, secText)}
               keyboardType="number-pad"
               returnKeyType="done"
@@ -106,7 +106,6 @@ export const DurationInput: React.FC<DurationInputProps> = ({
                 setSecText(cleaned);
                 syncIfValid(minText, cleaned);
               }}
-              onEndEditing={() => commit(minText, secText)}
               onBlur={() => commit(minText, secText)}
               keyboardType="number-pad"
               returnKeyType="done"

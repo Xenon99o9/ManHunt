@@ -36,10 +36,35 @@ export class GameWebSocket {
       const wsUrl = `${cleanedUrl}/ws/${this.roomCode}/${this.playerId}/${this.role.toLowerCase()}`;
       console.log(`[WebSocket] Connecting to ${wsUrl}...`);
 
-      let settled = false;
-      this.socket = new WebSocket(wsUrl);
+      if (this.socket) {
+        const old = this.socket;
+        old.onopen = null;
+        old.onmessage = null;
+        old.onerror = null;
+        old.onclose = null;
+        try {
+          old.close();
+        } catch {}
+        this.socket = null;
+      }
 
-      this.socket.onopen = () => {
+      let settled = false;
+      const socket = new WebSocket(wsUrl);
+      this.socket = socket;
+
+      const connectTimeout = setTimeout(() => {
+        if (!settled && this.socket === socket) {
+          settled = true;
+          try {
+            socket.close();
+          } catch {}
+          reject(new Error('Délai de connexion WebSocket dépassé.'));
+        }
+      }, 15000);
+
+      socket.onopen = () => {
+        if (this.socket !== socket) return;
+        clearTimeout(connectTimeout);
         console.log('[WebSocket] Connection established.');
         this.startHeartbeat();
         const isReconnect = this.hasConnectedOnce;
@@ -53,7 +78,8 @@ export class GameWebSocket {
         }
       };
 
-      this.socket.onmessage = (event) => {
+      socket.onmessage = (event) => {
+        if (this.socket !== socket) return;
         try {
           const data: WSMessage = JSON.parse(event.data);
           this.notifyListeners(data);
@@ -62,7 +88,9 @@ export class GameWebSocket {
         }
       };
 
-      this.socket.onerror = (error) => {
+      socket.onerror = (error) => {
+        if (this.socket !== socket) return;
+        clearTimeout(connectTimeout);
         console.warn('[WebSocket] Error:', error);
         if (!settled) {
           settled = true;
@@ -70,7 +98,9 @@ export class GameWebSocket {
         }
       };
 
-      this.socket.onclose = (event) => {
+      socket.onclose = (event) => {
+        if (this.socket !== socket) return;
+        clearTimeout(connectTimeout);
         console.log(`[WebSocket] Connection closed: code=${event.code}, reason=${event.reason}`);
         this.stopHeartbeat();
         if (!settled) {
@@ -166,13 +196,26 @@ export class GameWebSocket {
     this.clearReconnectTimer();
     this.stopHeartbeat();
     if (this.socket) {
-      if (sendLeaveAction && this.socket.readyState === WebSocket.OPEN) {
+      const sock = this.socket;
+      this.socket = null;
+      sock.onopen = null;
+      sock.onmessage = null;
+      sock.onerror = null;
+      sock.onclose = null;
+      if (sendLeaveAction && sock.readyState === WebSocket.OPEN) {
         try {
-          this.socket.send(JSON.stringify({ action: 'LEAVE_ROOM' }));
+          sock.send(JSON.stringify({ action: 'LEAVE_ROOM' }));
+        } catch {}
+        setTimeout(() => {
+          try {
+            sock.close();
+          } catch {}
+        }, 50);
+      } else {
+        try {
+          sock.close();
         } catch {}
       }
-      this.socket.close();
-      this.socket = null;
     }
     this.listeners.clear();
     this.openListeners.clear();
