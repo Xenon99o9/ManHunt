@@ -8,20 +8,39 @@
 
 ---
 
-## 📲 Téléchargements & Releases
+## 📲 Téléchargements & Installation
 
-Les exécutables pré-générés pour mobile sont hébergés dans la section **[GitHub Releases](../../releases)** du projet :
+### 🤖 Android (APK Direct)
+1. Rendez-vous sur la page **[GitHub Releases](../../releases)** et téléchargez le fichier `.apk` de la dernière version.
+2. Ouvrez le fichier sur votre téléphone Android et autorisez l'installation d'applications issues de sources inconnues dans les paramètres de votre navigateur/gestionnaire de fichiers.
+3. Accordez les permissions de géolocalisation (**Toujours autoriser**) pour que le suivi GPS fonctionne écran verrouillé.
 
-- **Android (APK) :** Téléchargez la dernière version disponible sur la page [GitHub Releases](../../releases).
-- **iOS (IPA / TestFlight) :** Téléchargez le paquet iOS ou suivez le lien de distribution sur [GitHub Releases](../../releases).
+---
 
-> 📌 **Note d'installation Android :** Si vous téléchargez le fichier APK directement sur votre téléphone, autorisez l'installation d'applications issues de sources inconnues dans les paramètres de votre navigateur mobile.
+### 🍎 iOS / iPhone (via QR Code avec Expo Go — Gratuit)
+Sans compte Apple Developer payant (99 €/an), Apple n'autorise pas l'installation directe d'un fichier `.ipa`. Vous pouvez lancer **ManHunt** gratuitement sur iPhone via un **QR Code** et **Expo Go** :
+
+1. **Sur votre iPhone :** téléchargez gratuitement l'application **Expo Go** depuis l'App Store.
+2. **Sur votre ordinateur :** clonez le dépôt et démarrez le serveur Expo :
+   ```bash
+   cd frontend
+   npm install
+   npx expo start --tunnel
+   ```
+   *(Astuce : si votre iPhone et votre ordinateur sont sur le **même réseau Wi-Fi**, vous pouvez simplement lancer `npx expo start` sans `--tunnel`.)*
+3. **Scanner le QR Code :**
+   - Un **QR Code** s'affiche directement dans votre terminal.
+   - Ouvrez l'application **Appareil photo** de votre iPhone et visez le QR Code.
+   - Appuyez sur la bannière **« Ouvrir dans Expo Go »** qui apparaît en haut de l'écran.
+4. **Permissions GPS :** acceptez la géolocalisation lorsque l'application vous le demande.
+
+> ⚠️ **Note sur Expo Go & SDK :** Le projet utilise **Expo SDK 50**. Si la version d'Expo Go installée sur votre iPhone est plus récente et refuse le SDK 50, il faudra soit mettre à jour le SDK Expo du projet, soit utiliser un compte Apple Developer Program pour générer un `.ipa` dédié via EAS Build.
 
 ---
 
 ## 🛠️ Générer les exécutables (Build Expo EAS)
 
-Si vous souhaitez builder vous-même le fichier `.apk` pour Android ou `.ipa` pour iOS avec Expo EAS :
+Si vous souhaitez builder vous-même le fichier `.apk` pour Android (ou `.ipa` pour iOS avec un compte Apple Developer) :
 
 ```bash
 # 1. Se positionner dans le dossier frontend
@@ -30,37 +49,35 @@ cd frontend
 # 2. Builder l'APK Android (Distribution directe)
 npx eas-cli build --platform android --profile preview
 
-# 3. Créer et pusher la version Git v1.0.0
-git tag -a v1.0.0 -m "Release v1.0.0"
-git push origin v1.0.0
+# 3. Builder l'IPA iOS (nécessite un compte Apple Developer Program actif)
+npx eas-cli build --platform ios --profile preview
 ```
 
 ---
 
-## 📋 Règles du Jeu
+## 📋 Règles du Jeu & Modes
 
 1. **Rejoindre une partie :** Un hôte crée une Room et partage le code d'accès unique à 6 lettres (ex: `AMONGU`).
-2. **Équipes :** Les joueurs choisissent leur rôle : **Chasseur** ou **Chassé**.
-3. **Chrono de fuite (5 minutes d'avance) :**
-   - Au lancement de la partie, les chassés disposent de 5 minutes d'avance pour s'éloigner et se cacher.
-   - Pendant cette période, les chasseurs ont accès à un compte à rebours, mais la carte Google Maps leur est masquée.
-4. **Révélation périodique (Toutes les 5 minutes) :**
-   - Toutes les 5 minutes, le serveur backend récupère la position GPS exacte de tous les chassés.
-   - Les coordonnées sont transmises en direct aux chasseurs et s'affichent sur la carte Google Maps.
-5. **Suivi GPS en arrière-plan :**
-   - L'application transmet la position même lorsque l'écran est verrouillé (`expo-location` + `TaskManager`).
+2. **Modes de jeu :**
+   - **Mode Timer (Classique) :** Les Chassés doivent survivre jusqu'à la fin du chrono global. Un Chassé capturé passe en mode Spectateur.
+   - **Mode Infecté :** Tout Chassé capturé devient Chasseur à son tour jusqu'à ce qu'il n'y ait plus aucun survivant.
+3. **Attribution des rôles :** Aléatoire, définie par l'Hôte ou Libre.
+4. **Chrono d'avance (Head Start) :** Au lancement, les Chassés disposent d'un temps d'avance paramétrable avant le 1er ping GPS.
+5. **Révélation périodique (Pings GPS) :** À intervalle régulier (configurable, avec option de **flou GPS**, **alerte de proximité** et **Sprint Final**), le serveur capture un snapshot des positions des joueurs et le diffuse sur la carte **OpenStreetMap**.
+6. **Prise de Risque :** Un Chassé peut activer une Prise de Risque (révèle sa position exacte immédiatement) pour gagner un bonus de points s'il survit pendant la durée configurée.
+7. **Suivi GPS en arrière-plan :** L'application transmet la position même lorsque l'écran est verrouillé (`expo-location` + `TaskManager`).
 
 ---
 
 ## 🏗️ Architecture Technique
 
-- **Backend (Python 3.11 / FastAPI) :**
-  - **Stockage 100% RAM :** Aucune base de données. Toutes les rooms et positions sont stockées dans un dictionnaire Python en mémoire vive.
-  - **Communication temps réel :** WebSockets natifs avec pings de maintien et reconnexion automatique.
-  - **Boucle de jeu asynchrone (`asyncio`) :** Tâche d'arrière-plan autonome s'exécutant toutes les 5 minutes.
-- **Frontend (React Native / Expo / TypeScript) :**
-  - **Cartographie :** `react-native-maps` (Google Maps).
-  - **GPS Arrière-plan :** `expo-location` et `TaskManager` configurés pour fonctionner écran verrouillé.
+- **Backend (Python 3.11 / FastAPI v3.2.0) :**
+  - **Stockage 100% RAM :** Aucune base de données. Toutes les rooms, scores et positions sont stockés en mémoire vive avec nettoyage automatique des rooms vides.
+  - **Communication temps réel :** WebSockets natifs (`/ws/{room_code}/{player_id}/{role}`) avec pings de maintien, délai de grâce de 5 min en cas de micro-coupure et fallback HTTP (`/api/rooms/{room_code}/location`).
+  - **Boucle de jeu asynchrone (`asyncio`) :** Tick toutes les secondes pour gérer les phases (`HEAD_START`, `HUNTING`), les pings GPS, les alertes de proximité et les scores.
+- **Frontend (React Native / Expo SDK 50 / TypeScript) :**
+  - **Cartographie :** Moteur slippy map **OpenStreetMap** (`MapViewComponent.tsx`).
+  - **GPS Arrière-plan :** `expo-location` et `expo-task-manager` configurés pour fonctionner écran verrouillé.
 
 ---
 
@@ -91,10 +108,10 @@ cd frontend
 # Installer les dépendances Node.js
 npm install
 
-# Lancer Expo Dev Server
-npx expo start
+# Lancer Expo Dev Server (avec QR Code)
+npx expo start --tunnel
 ```
-*Scannez le QR Code affiché dans le terminal avec l'application Expo Go (Android / iOS).*
+*Scannez le QR Code affiché dans le terminal avec l'application Expo Go (Android) ou l'Appareil photo (iPhone → Expo Go).*
 
 ---
 
@@ -102,11 +119,9 @@ npx expo start
 
 ### Option A : Déploiement Gratuit sur Render.com
 
-1. Créez un **Web Service** sur Render.com et connectez votre dépôt GitHub `manHunt`.
-2. Sélectionnez le Runtime **Docker** (détecte automatiquement le `Dockerfile`).
+1. Créez un **Web Service** sur Render.com et connectez votre dépôt GitHub `ManHunt`.
+2. Sélectionnez le Runtime **Docker** (détecte automatiquement `backend/Dockerfile`).
 3. Dans l'application mobile Expo, renseignez l'URL générée par Render (ex: `https://votre-app.onrender.com`).
-
----
 
 ### Option B : Déploiement sur Serveur Loué (VPS / GCP / Hetzner / OVH)
 
@@ -116,8 +131,8 @@ sudo apt update && sudo apt install -y docker.io git
 sudo systemctl start docker && sudo systemctl enable docker
 
 # 2. Cloner et builder le conteneur
-git clone https://github.com/votre-compte/manHunt.git
-cd manHunt/backend
+git clone https://github.com/Xenon99o9/ManHunt.git
+cd ManHunt/backend
 docker build -t manhunt-backend .
 
 # 3. Exécuter en arrière-plan
@@ -130,20 +145,22 @@ docker run -d --name manhunt-server -p 8000:8000 --restart always manhunt-backen
 
 ```text
 manHunt/
-├── README.md                  # Documentation du projet et liens de téléchargement
+├── README.md                  # Documentation du projet et guides d'installation
 ├── .gitignore                 # Exclusion des fichiers temporaires/sensibles
 ├── backend/
 │   ├── Dockerfile             # Configuration Docker pour déploiement
 │   ├── requirements.txt       # Dépendances Python (FastAPI, Uvicorn, WebSockets)
 │   └── app/
-│       └── main.py            # API FastAPI, WebSockets & Boucle 5 min
+│       └── main.py            # API FastAPI, WebSockets & Boucle de jeu temps réel
 └── frontend/
     ├── app.json               # Config Expo & Permissions GPS arrière-plan
+    ├── eas.json               # Profils de build Expo EAS
     ├── package.json
     ├── App.tsx                # Entrée principale React Native
     └── src/
-        ├── components/        # MapViewComponent et TimerDisplay
+        ├── components/        # MapViewComponent (OSM), TimerDisplay, DurationInput
         ├── context/           # GameContext (Gestion d'état et WS)
         ├── screens/           # LobbyScreen et GameScreen
-        └── services/          # TaskManager & Background Location
+        ├── services/          # WebSocket & Background Location (TaskManager)
+        └── types/             # Types TypeScript (Room, Player, WSMessage)
 ```
