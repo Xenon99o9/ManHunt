@@ -18,21 +18,25 @@
 ---
 
 ### 🍎 iOS / iPhone (via QR Code avec Expo Go — Gratuit)
-Sans compte Apple Developer payant (99 €/an), Apple n'autorise pas l'installation directe d'un fichier `.ipa`. Vous pouvez lancer **ManHunt** gratuitement sur iPhone via un **QR Code** et **Expo Go** :
+Sans compte Apple Developer payant (99 €/an), Apple n'autorise pas l'installation directe d'un fichier `.ipa`. Vous pouvez lancer **ManHunt** gratuitement sur iPhone via **Expo Go** :
 
+#### Option A — QR Code Permanent (Recommandé, sans PC allumé)
 1. **Sur votre iPhone :** téléchargez gratuitement l'application **Expo Go** depuis l'App Store.
-2. **Sur votre ordinateur :** clonez le dépôt et démarrez le serveur Expo :
+2. **Ouvrez le lien permanent Expo :**
+   - Page Expo (avec QR Code) : https://expo.dev/accounts/xenon99o9/projects/manhunt/updates/c0f635a7-1deb-44f8-9938-4d4c0bfbe104
+   - Lien direct Expo Go : https://expo.dev/preview/update?message=ManHunt%20v2.1.0&updateRuntimeVersion=exposdk%3A50.0.0&createdAt=2026-12-04T16%3A08%3A37.812Z&slug=exp&projectId=ce0eb4f8-3030-43ac-8f1a-b558e7d781a6&group=c0f635a7-1deb-44f8-9938-4d4c0bfbe104
+3. **Scannez le QR Code** affiché sur la page avec l'application **Appareil photo** de votre iPhone et appuyez sur **« Ouvrir dans Expo Go »**.
+4. **Permissions GPS :** acceptez la géolocalisation lorsque l'application vous le demande.
+
+#### Option B — En local (Serveur de développement)
+1. Sur votre ordinateur, lancez :
    ```bash
    cd frontend
    npm install
    npx expo start --tunnel
    ```
    *(Astuce : si votre iPhone et votre ordinateur sont sur le **même réseau Wi-Fi**, vous pouvez simplement lancer `npx expo start` sans `--tunnel`.)*
-3. **Scanner le QR Code :**
-   - Un **QR Code** s'affiche directement dans votre terminal.
-   - Ouvrez l'application **Appareil photo** de votre iPhone et visez le QR Code.
-   - Appuyez sur la bannière **« Ouvrir dans Expo Go »** qui apparaît en haut de l'écran.
-4. **Permissions GPS :** acceptez la géolocalisation lorsque l'application vous le demande.
+2. Scannez le **QR Code** affiché dans le terminal avec l'app **Appareil photo** de votre iPhone.
 
 > ⚠️ **Note sur Expo Go & SDK :** Le projet utilise **Expo SDK 50**. Si la version d'Expo Go installée sur votre iPhone est plus récente et refuse le SDK 50, il faudra soit mettre à jour le SDK Expo du projet, soit utiliser un compte Apple Developer Program pour générer un `.ipa` dédié via EAS Build.
 
