@@ -7,8 +7,8 @@ export class GameWebSocket {
   private socket: WebSocket | null = null;
   private listeners: Set<MessageListener> = new Set();
   private openListeners: Set<OpenListener> = new Set();
-  private pingInterval: NodeJS.Timeout | null = null;
-  private reconnectTimer: NodeJS.Timeout | null = null;
+  private pingInterval: ReturnType<typeof setInterval> | null = null;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private isIntentionalDisconnect = false;
   private hasConnectedOnce = false;
 

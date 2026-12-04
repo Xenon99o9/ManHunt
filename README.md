@@ -17,14 +17,14 @@ Le même **QR Code permanent** fonctionne à la fois sur **Android** et **iPhone
    - **Android :** sur le [Google Play Store](https://play.google.com/store/apps/details?id=host.exp.exponent)
    - **iPhone (iOS) :** sur l'[App Store](https://apps.apple.com/app/expo-go/id982107779)
 2. **Ouvrez le lien permanent Expo** pour afficher le QR Code :
-   - **Page Expo (avec QR Code) :** https://expo.dev/accounts/xenon99o9/projects/manhunt/updates/c0f635a7-1deb-44f8-9938-4d4c0bfbe104
-   - **Lien direct Expo Go :** https://expo.dev/preview/update?message=ManHunt%20v2.1.0&updateRuntimeVersion=exposdk%3A50.0.0&createdAt=2026-12-04T16%3A08%3A37.812Z&slug=exp&projectId=ce0eb4f8-3030-43ac-8f1a-b558e7d781a6&group=c0f635a7-1deb-44f8-9938-4d4c0bfbe104
+   - **Page Expo (avec QR Code) :** https://expo.dev/accounts/xenon99o9/projects/manhunt/updates/8eee583b-e136-4d04-bd3b-2626d0d6b9fa
+   - **Lien direct Expo Go :** https://expo.dev/preview/update?message=ManHunt%20v2.1.0%20(Expo%20SDK%2058)&updateRuntimeVersion=exposdk%3A58.0.0&createdAt=2026-12-04T16%3A22%3A41.855Z&slug=exp&projectId=ce0eb4f8-3030-43ac-8f1a-b558e7d781a6&group=8eee583b-e136-4d04-bd3b-2626d0d6b9fa
 3. **Scannez le QR Code :**
    - **Sur Android :** ouvrez l'app **Expo Go** et appuyez sur **« Scan QR Code »**.
    - **Sur iPhone :** ouvrez l'app **Appareil photo** de l'iPhone, visez le QR Code et appuyez sur **« Ouvrir dans Expo Go »**.
 4. **Permissions GPS :** acceptez la géolocalisation lorsque l'application vous le demande.
 
-> ⚠️ **Note sur Expo Go & SDK :** Le projet utilise **Expo SDK 50**. Si la version d'Expo Go installée sur votre téléphone est plus récente et refuse le SDK 50, utilisez l'APK autonome sur Android (ci-dessous) ou lancez en local avec `npx expo start --tunnel`.
+> ⚠️ **Note sur Expo Go & SDK :** Le projet utilise **Expo SDK 58** (compatible avec la dernière version d'Expo Go sur Google Play et App Store). Si vous utilisez une ancienne version d'Expo Go, mettez-la à jour depuis votre Store.
 
 ---
 
@@ -83,7 +83,7 @@ npx eas-cli build --platform ios --profile preview
   - **Stockage 100% RAM :** Aucune base de données. Toutes les rooms, scores et positions sont stockés en mémoire vive avec nettoyage automatique des rooms vides.
   - **Communication temps réel :** WebSockets natifs (`/ws/{room_code}/{player_id}/{role}`) avec pings de maintien, délai de grâce de 5 min en cas de micro-coupure et fallback HTTP (`/api/rooms/{room_code}/location`).
   - **Boucle de jeu asynchrone (`asyncio`) :** Tick toutes les secondes pour gérer les phases (`HEAD_START`, `HUNTING`), les pings GPS, les alertes de proximité et les scores.
-- **Frontend (React Native / Expo SDK 50 / TypeScript) :**
+- **Frontend (React Native / Expo SDK 58 / TypeScript) :**
   - **Cartographie :** Moteur slippy map **OpenStreetMap** (`MapViewComponent.tsx`).
   - **GPS Arrière-plan :** `expo-location` et `expo-task-manager` configurés pour fonctionner écran verrouillé.
 
